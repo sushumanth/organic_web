@@ -1,22 +1,91 @@
 // ============================================================================
 // Order Success Page Component
 // ============================================================================
-import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, Package, Truck, Mail, Home, ShoppingBag } from 'lucide-react';
+import { useCart } from '../contexts/CartContext';
+
+interface OrderReceipt {
+  orderNumber: string;
+  placedAt: number;
+}
+
+interface OrderSuccessState {
+  fromCheckout?: boolean;
+  orderNumber?: string;
+  placedAt?: number;
+}
+
+const ORDER_RECEIPT_STORAGE_KEY = 'organic_harvest_last_order_receipt';
+
+const readSavedReceipt = (): OrderReceipt | null => {
+  try {
+    const rawReceipt = sessionStorage.getItem(ORDER_RECEIPT_STORAGE_KEY);
+    if (!rawReceipt) return null;
+
+    const parsedReceipt = JSON.parse(rawReceipt) as Partial<OrderReceipt>;
+    if (!parsedReceipt.orderNumber || !parsedReceipt.placedAt) return null;
+
+    return {
+      orderNumber: parsedReceipt.orderNumber,
+      placedAt: parsedReceipt.placedAt,
+    };
+  } catch {
+    return null;
+  }
+};
 
 export default function OrderSuccessPage() {
+  const location = useLocation();
+  const { clearCart } = useCart();
+  const hasFinalizedOrder = useRef(false);
+
+  const state = (location.state || null) as OrderSuccessState | null;
+  const receiptFromState = state?.fromCheckout && state.orderNumber
+    ? {
+        orderNumber: state.orderNumber,
+        placedAt: state.placedAt || Date.now(),
+      }
+    : null;
+
+  const receipt = receiptFromState || readSavedReceipt();
+
   useEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+
+    // Defensive reset in case a previous route left scrolling locked.
+    document.documentElement.style.overflow = 'auto';
+    document.body.style.overflow = 'auto';
+
     // Scroll to top on mount
     window.scrollTo(0, 0);
+
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
   }, []);
 
-  const orderNumber = `OH${Date.now().toString(36).toUpperCase()}`;
+  useEffect(() => {
+    if (!receiptFromState || hasFinalizedOrder.current) return;
+
+    hasFinalizedOrder.current = true;
+    sessionStorage.setItem(ORDER_RECEIPT_STORAGE_KEY, JSON.stringify(receiptFromState));
+    clearCart();
+  }, [receiptFromState, clearCart]);
+
+  if (!receipt) {
+    return <Navigate to="/shop" replace />;
+  }
+
+  const orderNumber = receipt.orderNumber;
 
   return (
-    <div className="min-h-screen bg-[#0D2818] pt-24 pb-16 flex items-center justify-center">
-      <div className="w-full max-w-2xl px-4">
+    <div className="min-h-screen bg-[#0D2818] pt-24 pb-24">
+      <div className="w-full max-w-2xl px-4 mx-auto">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}

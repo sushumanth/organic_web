@@ -2,7 +2,7 @@
 // Checkout Page Component
 // ============================================================================
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
   CreditCard, 
@@ -18,7 +18,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { items, total, clearCart } = useCart();
+  const { items, total } = useCart();
   const { user } = useAuth();
   
   const [step, setStep] = useState<'shipping' | 'payment'>('shipping');
@@ -48,15 +48,20 @@ export default function CheckoutPage() {
     
     // Simulate order processing
     await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    clearCart();
-    setIsProcessing(false);
-    navigate('/order-success');
+
+    const orderNumber = `OH${Date.now().toString(36).toUpperCase()}`;
+    navigate('/order-success', {
+      replace: true,
+      state: {
+        fromCheckout: true,
+        orderNumber,
+        placedAt: Date.now(),
+      },
+    });
   };
 
   if (items.length === 0) {
-    navigate('/cart');
-    return null;
+    return <Navigate to="/cart" replace />;
   }
 
   return (
